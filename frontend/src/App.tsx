@@ -38,11 +38,11 @@ const fieldTypeLabels: Record<string, string> = {
   RADIO: "Choose one option", CHECKBOX: "Choose all that apply", DATE: "Date",
 };
 const fieldLabelPlaceholders: Record<string, string> = {
-  SHORT_TEXT: "e.g. Dietary requirements", LONG_TEXT: "e.g. Accessibility needs",
-  EMAIL: "e.g. Contact email", PHONE: "e.g. Contact phone number",
-  NUMBER: "e.g. Number of guests", DROPDOWN: "e.g. Meal preference",
-  RADIO: "e.g. Preferred session", CHECKBOX: "e.g. Areas of interest",
-  DATE: "e.g. Preferred appointment date",
+  SHORT_TEXT: "e.g. College or university", LONG_TEXT: "e.g. Dietary or accessibility needs",
+  EMAIL: "e.g. Email address", PHONE: "e.g. Phone number",
+  NUMBER: "e.g. Age", DROPDOWN: "e.g. Course or branch",
+  RADIO: "e.g. Year of study", CHECKBOX: "e.g. Areas of interest",
+  DATE: "e.g. Date of birth",
 };
 
 async function api<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
@@ -603,10 +603,11 @@ function EventEditor({ token, auth, eventId, onCancel, onSaved }: {
         </section>
       </div>
       <div className="editor-column">
-        <section className="builder-card"><div className="builder-title"><span className="step-number">03</span><div><h2>Registration form</h2><p>Write each question as guests should see it, then choose how they answer. A * means guests must answer it.</p></div></div>
+        <section className="builder-card"><div className="builder-title"><span className="step-number">03</span><div><h2>Registration form</h2><p>For each question, enter the label guests will see, choose an answer type, and mark it required or optional.</p></div></div>
           <div className="field-list">{draft.fields.map((field, index) => <div className="field-edit" key={`${field.key}-${index}`}>
-            <div className="field-top"><span className="field-grip">⋮⋮</span><label className="field-question-label">Question to ask guests<input aria-label="Question to ask guests" placeholder={fieldLabelPlaceholders[field.type] || "e.g. Guest information"} required value={field.label} onChange={(e) => updateField(index, { label: e.target.value }, draft, setValue)} /></label>{field.required && <span className="required-mark" aria-label="Required for guests">*</span>}<button className="icon-button remove" type="button" aria-label="Remove question" disabled={["full_name", "email"].includes(field.key)} onClick={() => setValue("fields", draft.fields.filter((_, i) => i !== index))}>×</button></div>
+            <div className="field-top"><span className="field-grip">⋮⋮</span><label className="field-question-label">Field label (shown to guests)<input aria-label="Field label shown to guests" placeholder={fieldLabelPlaceholders[field.type] || "e.g. Guest information"} required value={field.label} onChange={(e) => updateField(index, { label: e.target.value }, draft, setValue)} /></label>{field.required && <span className="required-mark" aria-label="Required for guests">*</span>}<button className="icon-button remove" type="button" aria-label="Remove question" disabled={["full_name", "email"].includes(field.key)} onClick={() => setValue("fields", draft.fields.filter((_, i) => i !== index))}>×</button></div>
             <label className="field-options">Answer type<select aria-label="Answer type" value={field.type} onChange={(e) => updateField(index, { type: e.target.value, options: ["DROPDOWN", "RADIO", "CHECKBOX"].includes(e.target.value) ? field.options.length ? field.options : ["Option 1", "Option 2"] : [] }, draft, setValue)}>{fieldTypes.map((type) => <option key={type} value={type}>{fieldTypeLabels[type]}</option>)}</select></label>
+            <label className="checkbox-line field-required"><input type="checkbox" checked={field.required} onChange={(e) => updateField(index, { required: e.target.checked }, draft, setValue)} />Required for guests (leave unchecked to make optional)</label>
             {["DROPDOWN", "RADIO", "CHECKBOX"].includes(field.type) && <label className="field-choice-options">Answer choices (one per line)<textarea rows={2} aria-label="Answer choices, one per line" value={field.options.join("\n")} onChange={(e) => updateField(index, { options: e.target.value.split("\n").filter((option) => option.trim()) }, draft, setValue)} placeholder={"e.g. Vegetarian\nVegan\nNo preference"} /></label>}
           </div>)}</div>
           <button className="text-button" type="button" onClick={() => setValue("fields", [...draft.fields, { key: `guest_field_${Date.now()}`, label: "", type: "SHORT_TEXT", required: false, options: [] }])}>＋ Add a question</button>
