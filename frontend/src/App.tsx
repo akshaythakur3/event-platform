@@ -30,6 +30,7 @@ type Draft = Omit<EventDetail, "id" | "slug" | "published" | "closed" | "cancell
 
 const TOKEN_KEY = "gather-token";
 const ORG_KEY = "gather-org";
+const SESSION_EXPIRED_EVENT = "gather:session-expired";
 const fieldTypes = ["SHORT_TEXT", "LONG_TEXT", "EMAIL", "PHONE", "NUMBER", "DROPDOWN", "RADIO", "CHECKBOX", "DATE"];
 
 async function api<T>(path: string, token?: string, init: RequestInit = {}): Promise<T> {
@@ -38,7 +39,13 @@ async function api<T>(path: string, token?: string, init: RequestInit = {}): Pro
   if (token) headers.set("Authorization", `Bearer ${token}`);
   const response = await fetch(`/api${path}`, { ...init, headers });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.message || "Something went wrong. Please try again.");
+  if (!response.ok) {
+    if (response.status === 401) {
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+      throw new Error("Your session expired. Please sign in again.");
+    }
+    throw new Error(body.message || `Request failed (${response.status}).`);
+  }
   return body as T;
 }
 
@@ -103,8 +110,18 @@ function App() {
 
   useEffect(() => {
     const onPopState = () => setPath(window.location.pathname);
+    const onSessionExpired = () => {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(ORG_KEY);
+      setToken("");
+      setAuth(null);
+    };
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    };
   }, []);
 
   const eventRoute = path.match(/^\/event\/([^/]+)$/);
@@ -476,7 +493,11 @@ function EventEditor({ token, auth, eventId, onCancel, onSaved }: {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [eventId, token, auth]);
+  }, [eventId, token]);
+
+  useEffect(() => {
+    setDraft((current) => ({ ...current, organizationLogoUrl: auth.organizationLogoUrl }));
+  }, [auth.organizationLogoUrl]);
 
   const bannerPreviewUrl = useObjectUrl(bannerFile);
   const logoPreviewUrl = useObjectUrl(logoFile);
