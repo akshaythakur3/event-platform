@@ -214,8 +214,7 @@ input:focus, textarea:focus, select:focus { border-color: #8f8be3; box-shadow: 0
 .save-bar .button { font-size: 11px; min-height: 38px; padding: 0 12px; }
 
 /* Landing page and registration */
-.preview-wrap, .public-site { background: #fff; min-height: 100vh; }
-.preview-wrap, .public-site { font-family: var(--font-family, "DM Sans"), sans-serif; }
+.preview-wrap, .public-site { background: #fff; font-family: var(--font-family, "DM Sans"), sans-serif; min-height: 100vh; }
 .preview-banner { align-items: center; background: #f6f5f1; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; padding: 11px 5%; }
 .preview-banner .button { font-size: 10px; min-height: 32px; }
 .preview-label { color: var(--primary); font-size: 9px; font-weight: 700; letter-spacing: 1.4px; }
@@ -224,7 +223,7 @@ input:focus, textarea:focus, select:focus { border-color: #8f8be3; box-shadow: 0
 .public-hero::after { background: var(--accent); border-radius: 50%; content: ""; height: 190px; opacity: .14; position: absolute; right: 12%; top: -110px; width: 190px; }
 .public-hero-inner { margin: 0 auto; max-width: 1120px; position: relative; z-index: 1; }
 .public-hero .eyebrow { color: #d0ccff; margin-bottom: 20px; }
-.public-hero h1 { font: 700 clamp(36px, 6vw, 69px)/1.08 Manrope, sans-serif; letter-spacing: -3px; margin-bottom: 17px; max-width: 840px; }
+.public-hero h1 { font: 700 clamp(36px, 6vw, 69px)/1.08 var(--font-family, "DM Sans"), sans-serif; letter-spacing: -3px; margin-bottom: 17px; max-width: 840px; }
 .public-hero .event-logo { border-radius: 10px; height: 58px; margin: 0 0 20px; object-fit: contain; width: 58px; }
 .public-hero .organization-logo { border: 1px solid #ffffff55; border-radius: 50%; height: 42px; margin: 0 10px 0 0; object-fit: cover; vertical-align: middle; width: 42px; }
 .public-hero p { color: #d7d5e5; font-size: 14px; line-height: 1.8; max-width: 650px; }
@@ -235,7 +234,7 @@ input:focus, textarea:focus, select:focus { border-color: #8f8be3; box-shadow: 0
 .public-sections { display: grid; gap: 35px; }
 .public-sections section { border-bottom: 1px solid #eeece7; padding-bottom: 25px; }
 .public-sections .eyebrow, .register-card .eyebrow { color: var(--primary); font-size: 9px; }
-.public-sections h2, .register-card h2 { font: 700 21px Manrope, sans-serif; letter-spacing: -.7px; margin: 9px 0 9px; }
+.public-sections h2, .register-card h2 { font: 700 21px var(--font-family, "DM Sans"), sans-serif; letter-spacing: -.7px; margin: 9px 0 9px; }
 .public-sections p, .register-card > p { color: #77746f; font-size: 12px; line-height: 1.8; white-space: pre-line; }
 .public-sections a { color: var(--primary); }
 .register-card { align-self: start; background: #fbfaf7; border: 1px solid var(--line); border-radius: 12px; padding: 21px; position: sticky; top: 20px; }

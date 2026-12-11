@@ -125,6 +125,8 @@ class EventService {
         List<String> imageUrls = List.of(
                 event.bannerUrl == null ? "" : event.bannerUrl,
                 event.logoUrl == null ? "" : event.logoUrl).stream().filter(url -> !url.isBlank()).toList();
+        fields.deleteAllByEventId(event.id);
+        tickets.deleteAllByEventId(event.id);
         events.delete(event);
         return imageUrls;
     }
@@ -320,9 +322,9 @@ class EventService {
         event.registrationEnd = request.registrationEnd();
         event.pageHeading = request.pageHeading().trim();
         event.sections = request.sections();
-        event.primaryColor = request.primaryColor() == null ? "#5b5bd6" : request.primaryColor();
-        event.accentColor = request.accentColor() == null ? "#e8a64b" : request.accentColor();
-        event.fontFamily = request.fontFamily() == null ? "Manrope" : request.fontFamily();
+        event.primaryColor = request.primaryColor() == null ? "#4c45c7" : request.primaryColor();
+        event.accentColor = request.accentColor() == null ? "#f0ac62" : request.accentColor();
+        event.fontFamily = request.fontFamily() == null ? "DM Sans" : request.fontFamily();
     }
 
     private void saveFields(Long eventId, List<ApiDtos.FieldInput> input) {

@@ -43,9 +43,8 @@ class AdminService {
                         RegistrationRepository.OrganizationRegistrationCount::getOrganizationId,
                         RegistrationRepository.OrganizationRegistrationCount::getRegistrations));
         return rows.stream()
-                .map(organization -> new ApiDtos.AdminOrganization(
-                        organization.id, organization.name, organization.email, organization.phone,
-                        organization.createdAt, organization.active, eventCounts.getOrDefault(organization.id, 0L),
+                .map(organization -> adminOrganization(organization,
+                        eventCounts.getOrDefault(organization.id, 0L),
                         registrationCounts.getOrDefault(organization.id, 0L)))
                 .toList();
     }
@@ -55,9 +54,7 @@ class AdminService {
         Organization organization = organizations.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Organization not found."));
         organization.active = active;
-        return new ApiDtos.AdminOrganization(
-                organization.id, organization.name, organization.email, organization.phone,
-                organization.createdAt, organization.active, events.countByOrganizationId(organization.id),
+        return adminOrganization(organization, events.countByOrganizationId(organization.id),
                 registrations.countByOrganization(organization.id));
     }
 
@@ -71,10 +68,7 @@ class AdminService {
                         RegistrationRepository.EventRegistrationCount::getEventId,
                         RegistrationRepository.EventRegistrationCount::getRegistrations));
         return rows.stream()
-                .map(event -> new ApiDtos.AdminEvent(
-                        event.id, event.name, event.slug, event.organization.name, event.organization.email,
-                        event.eventDate, event.published, event.closed, event.cancelled,
-                        counts.getOrDefault(event.id, 0L)))
+                .map(event -> adminEvent(event, counts.getOrDefault(event.id, 0L)))
                 .toList();
     }
 
@@ -85,9 +79,18 @@ class AdminService {
         event.cancelled = cancelled;
         event.published = published && event.organization.active;
         event.closed = closed || cancelled;
-        return new ApiDtos.AdminEvent(
-                event.id, event.name, event.slug, event.organization.name, event.organization.email,
-                event.eventDate, event.published, event.closed, event.cancelled,
-                registrations.countByEventId(event.id));
+        return adminEvent(event, registrations.countByEventId(event.id));
+    }
+
+    private ApiDtos.AdminOrganization adminOrganization(Organization organization, long eventCount,
+                                                         long registrationCount) {
+        return new ApiDtos.AdminOrganization(organization.id, organization.name, organization.email,
+                organization.phone, organization.createdAt, organization.active, eventCount, registrationCount);
+    }
+
+    private ApiDtos.AdminEvent adminEvent(Event event, long registrationCount) {
+        return new ApiDtos.AdminEvent(event.id, event.name, event.slug, event.organization.name,
+                event.organization.email, event.eventDate, event.published, event.closed, event.cancelled,
+                registrationCount);
     }
 }

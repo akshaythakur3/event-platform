@@ -42,6 +42,19 @@ async function api<T>(path: string, token?: string, init: RequestInit = {}): Pro
   return body as T;
 }
 
+async function uploadImage<T>(path: string, token: string, file: File, fallback: string): Promise<T> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const response = await fetch(`/api${path}`, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}` },
+    body: formData,
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.message || fallback);
+  return body as T;
+}
+
 function localDate(daysFromToday = 1) {
   const date = new Date();
   date.setDate(date.getDate() + daysFromToday);
@@ -109,9 +122,15 @@ function App() {
     setAuth(null);
   };
   if (auth.role === "ADMIN") return <AdminPanel auth={auth} token={token} onLogout={logout} />;
-  return <Dashboard auth={auth} token={token} onLogout={() => {
-    logout();
-  }} />;
+  const updateOrganizationLogo = (organizationLogoUrl: string) => {
+    setAuth((current) => {
+      if (!current) return current;
+      const updated = { ...current, organizationLogoUrl };
+      localStorage.setItem(ORG_KEY, JSON.stringify(updated));
+      return updated;
+    });
+  };
+  return <Dashboard auth={auth} token={token} onLogout={logout} onOrganizationLogoChange={updateOrganizationLogo} />;
 }
 
 function AuthPage({ onAuthenticated }: { onAuthenticated: (auth: Auth) => void }) {
@@ -133,15 +152,9 @@ function AuthPage({ onAuthenticated }: { onAuthenticated: (auth: Auth) => void }
       });
       if (signup) createdAccount = auth;
       if (signup && logoFile instanceof File && logoFile.size > 0) {
-        const upload = new FormData();
-        upload.append("file", logoFile);
-        const response = await fetch("/api/organization/logo", {
-          method: "PUT",
-          headers: { Authorization: `Bearer ${auth.token}` },
-          body: upload,
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || "Organization logo upload failed.");
+        const result = await uploadImage<{ logoUrl: string }>(
+          "/organization/logo", auth.token, logoFile, "Organization logo upload failed.",
+        );
         auth.organizationLogoUrl = result.logoUrl;
       }
       onAuthenticated(auth);
@@ -298,7 +311,9 @@ function AdminPanel({ auth, token, onLogout }: { auth: Auth; token: string; onLo
   </div>;
 }
 
-function Dashboard({ auth, token, onLogout }: { auth: Auth; token: string; onLogout: () => void }) {
+function Dashboard({ auth, token, onLogout, onOrganizationLogoChange }: {
+  auth: Auth; token: string; onLogout: () => void; onOrganizationLogoChange: (logoUrl: string) => void;
+}) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [mode, setMode] = useState<"home" | "editor" | "participants">("home");
   const [eventId, setEventId] = useState<number | null>(null);
@@ -352,15 +367,11 @@ function Dashboard({ auth, token, onLogout }: { auth: Auth; token: string; onLog
     if (!file) return;
     setLogoError("");
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch("/api/organization/logo", {
-        method: "PUT", headers: { Authorization: `Bearer ${token}` }, body: formData,
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.message || "Organization logo upload failed.");
+      const result = await uploadImage<{ logoUrl: string }>(
+        "/organization/logo", token, file, "Organization logo upload failed.",
+      );
       setOrganizationLogoUrl(result.logoUrl);
-      localStorage.setItem(ORG_KEY, JSON.stringify({ ...auth, organizationLogoUrl: result.logoUrl }));
+      onOrganizationLogoChange(result.logoUrl);
     } catch (reason) {
       setLogoError(reason instanceof Error ? reason.message : "Organization logo upload failed.");
     }
@@ -440,8 +451,6 @@ function EventEditor({ token, auth, eventId, onCancel, onSaved }: {
   const [savedEventId, setSavedEventId] = useState(eventId);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
-  const [bannerPreviewUrl, setBannerPreviewUrl] = useState("");
-  const [logoPreviewUrl, setLogoPreviewUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(eventId !== null);
   const [error, setError] = useState("");
@@ -449,34 +458,28 @@ function EventEditor({ token, auth, eventId, onCancel, onSaved }: {
 
   useEffect(() => {
     setLoading(eventId !== null);
+    setError("");
+    setPreview(false);
     setSavedEventId(eventId);
     setBannerFile(null);
     setLogoFile(null);
-    if (eventId === null) return;
-    api<EventDetail>(`/events/${eventId}`, token).then((event) => setDraft(draftFromEvent(event)))
-      .catch((reason) => setError(reason instanceof Error ? reason.message : "Event could not load."))
-      .finally(() => setLoading(false));
-  }, [eventId, token]);
-
-  useEffect(() => {
-    if (!bannerFile) {
-      setBannerPreviewUrl("");
+    if (eventId === null) {
+      setDraft(defaultDraft(auth));
       return;
     }
-    const url = URL.createObjectURL(bannerFile);
-    setBannerPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [bannerFile]);
+    let active = true;
+    api<EventDetail>(`/events/${eventId}`, token).then((event) => {
+      if (active) setDraft(draftFromEvent(event));
+    }).catch((reason) => {
+      if (active) setError(reason instanceof Error ? reason.message : "Event could not load.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [eventId, token, auth]);
 
-  useEffect(() => {
-    if (!logoFile) {
-      setLogoPreviewUrl("");
-      return;
-    }
-    const url = URL.createObjectURL(logoFile);
-    setLogoPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [logoFile]);
+  const bannerPreviewUrl = useObjectUrl(bannerFile);
+  const logoPreviewUrl = useObjectUrl(logoFile);
 
   function setValue<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -498,20 +501,18 @@ function EventEditor({ token, auth, eventId, onCancel, onSaved }: {
         method: savedEventId ? "PUT" : "POST", body: JSON.stringify(payload),
       });
       setSavedEventId(event.id);
+      setDraft((current) => ({
+        ...current,
+        tickets: event.tickets.map(({ id, name, capacity }) => ({ id, name, capacity })),
+      }));
       for (const [file, endpoint, responseKey] of [
         [bannerFile, "banner", "bannerUrl"],
         [logoFile, "logo", "logoUrl"],
       ] as const) {
         if (!file) continue;
-        const formData = new FormData();
-        formData.append("file", file);
-        const response = await fetch(`/api/events/${event.id}/${endpoint}`, {
-          method: "PUT",
-          headers: { Authorization: `Bearer ${token}` },
-          body: formData,
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || "Image upload failed.");
+        const result = await uploadImage<Record<string, string>>(
+          `/events/${event.id}/${endpoint}`, token, file, "Image upload failed.",
+        );
         setDraft((current) => ({ ...current, [responseKey]: result[responseKey] }));
         if (endpoint === "banner") setBannerFile(null);
         else setLogoFile(null);
@@ -592,6 +593,20 @@ function moveSection(index: number, direction: number, draft: Draft, setValue: <
   const target = index + direction;
   [sections[index], sections[target]] = [sections[target], sections[index]];
   setValue("sections", sections);
+}
+
+function useObjectUrl(file: File | null) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!file) {
+      setUrl("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return url;
 }
 
 function updateField(index: number, patch: Partial<Field>, draft: Draft, setValue: <K extends keyof Draft>(key: K, value: Draft[K]) => void) {
@@ -713,6 +728,7 @@ function Participants({ token, event, onBack }: { token: string; event: EventSum
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState("");
+  const filters = participantFilters(query, ticketId, from, to);
 
   useEffect(() => {
     api<EventDetail>(`/events/${event.id}`, token).then(setEventDetail)
@@ -720,25 +736,15 @@ function Participants({ token, event, onBack }: { token: string; event: EventSum
   }, [event.id, token]);
 
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("q", query.trim());
-    if (ticketId) params.set("ticketId", ticketId);
-    if (from) params.set("from", from);
-    if (to) params.set("to", to);
     setLoading(true);
-    api<Participant[]>(`/events/${event.id}/registrations?${params.toString()}`, token)
+    api<Participant[]>(`/events/${event.id}/registrations?${filters}`, token)
       .then(setRows).catch((reason) => setError(reason instanceof Error ? reason.message : "Participants could not load."))
       .finally(() => setLoading(false));
-  }, [event.id, query, ticketId, from, to, token]);
+  }, [event.id, filters, token]);
 
   async function exportCsv() {
     try {
-      const params = new URLSearchParams();
-      if (query.trim()) params.set("q", query.trim());
-      if (ticketId) params.set("ticketId", ticketId);
-      if (from) params.set("from", from);
-      if (to) params.set("to", to);
-      const response = await fetch(`/api/events/${event.id}/registrations.csv?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+      const response = await fetch(`/api/events/${event.id}/registrations.csv?${filters}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!response.ok) throw new Error("Export failed. Please try again.");
       const file = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
@@ -759,6 +765,15 @@ function Participants({ token, event, onBack }: { token: string; event: EventSum
         <div className="table-scroll"><table><thead><tr><th>Guest</th><th>Email</th><th>Phone</th><th>Ticket</th><th>Registered</th><th>Registration ID</th><th>Details</th></tr></thead><tbody>{rows.map((row) => <Fragment key={row.registrationId}><tr><td>{row.answers.full_name || "—"}</td><td>{row.answers.email || "—"}</td><td>{row.answers.phone || "—"}</td><td><span className="ticket-tag">{row.ticketCategory}</span></td><td>{new Date(row.registeredAt).toLocaleDateString()}</td><td className="id-cell">{row.registrationId.slice(0, 8)}</td><td><button className="details-button" onClick={() => setExpanded(expanded === row.registrationId ? "" : row.registrationId)}>{expanded === row.registrationId ? "Hide" : "View"}</button></td></tr>{expanded === row.registrationId && <tr className="detail-row"><td colSpan={7}>{eventDetail?.fields.map((field) => <span key={field.key}><strong>{field.label}:</strong> {row.answers[field.key] || "—"}</span>)}</td></tr>}</Fragment>)}</tbody></table></div>}
     </section>
   </section>;
+}
+
+function participantFilters(query: string, ticketId: string, from: string, to: string) {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set("q", query.trim());
+  if (ticketId) params.set("ticketId", ticketId);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  return params.toString();
 }
 
 export default App;

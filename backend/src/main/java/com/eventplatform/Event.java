@@ -86,8 +86,8 @@ class Event {
     @Column(name = "logo_url", length = 500)
     String logoUrl;
 
-    @Column(name = "font_family", nullable = false, length = 40, columnDefinition = "varchar(40) default 'Manrope'")
-    String fontFamily = "Manrope";
+    @Column(name = "font_family", nullable = false, length = 40, columnDefinition = "varchar(40) default 'DM Sans'")
+    String fontFamily = "DM Sans";
 
     @Column(name = "created_at", nullable = false)
     Instant createdAt;

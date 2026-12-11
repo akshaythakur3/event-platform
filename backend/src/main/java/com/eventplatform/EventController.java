@@ -58,22 +58,13 @@ class EventController {
     @PutMapping(value = "/events/{id}/banner", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ApiDtos.BannerUploadResponse uploadBanner(Authentication authentication, @PathVariable Long id,
                                                @RequestPart("file") MultipartFile file) {
-        Long organizationId = organizationId(authentication);
-        eventService.checkOwnership(organizationId, id);
-        String bannerUrl = imageStorage.storeEventImage(id, file);
-        String previousUrl = eventService.updateImage(organizationId, id, bannerUrl, false);
-        imageStorage.deleteEventImage(id, previousUrl);
-        return new ApiDtos.BannerUploadResponse(bannerUrl);
+        return new ApiDtos.BannerUploadResponse(uploadEventImage(organizationId(authentication), id, file, false));
     }
 
     @PutMapping(value = "/events/{id}/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     ApiDtos.EventLogoUploadResponse uploadEventLogo(Authentication authentication, @PathVariable Long id,
                                                      @RequestPart("file") MultipartFile file) {
-        eventService.checkOwnership(organizationId(authentication), id);
-        String logoUrl = imageStorage.storeEventImage(id, file);
-        String previousUrl = eventService.updateImage(organizationId(authentication), id, logoUrl, true);
-        imageStorage.deleteEventImage(id, previousUrl);
-        return new ApiDtos.EventLogoUploadResponse(logoUrl);
+        return new ApiDtos.EventLogoUploadResponse(uploadEventImage(organizationId(authentication), id, file, true));
     }
 
     @PatchMapping("/events/{id}/state")
@@ -118,6 +109,14 @@ class EventController {
 
     private Long organizationId(Authentication authentication) {
         return (Long) authentication.getPrincipal();
+    }
+
+    private String uploadEventImage(Long organizationId, Long eventId, MultipartFile file, boolean logo) {
+        eventService.checkOwnership(organizationId, eventId);
+        String imageUrl = imageStorage.storeEventImage(eventId, file);
+        String previousUrl = eventService.updateImage(organizationId, eventId, imageUrl, logo);
+        imageStorage.deleteEventImage(eventId, previousUrl);
+        return imageUrl;
     }
 
     static String csv(String value) {

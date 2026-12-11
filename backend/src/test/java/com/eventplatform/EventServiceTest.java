@@ -73,6 +73,36 @@ class EventServiceTest {
         verifyNoInteractions(tickets, fields, registrations);
     }
 
+    @Test
+    void deletingEmptyEventRemovesItsChildRowsFirst() {
+        Event event = new Event();
+        event.id = 12L;
+        when(events.findByIdAndOrganizationId(3L, 7L)).thenReturn(Optional.of(event));
+
+        assertEquals(List.of(), service.deleteEvent(7L, 3L));
+
+        var deletionOrder = inOrder(fields, tickets, events);
+        deletionOrder.verify(fields).deleteAllByEventId(12L);
+        deletionOrder.verify(tickets).deleteAllByEventId(12L);
+        deletionOrder.verify(events).delete(event);
+    }
+
+    @Test
+    void eventWithRegistrationsCannotBeDeleted() {
+        Event event = new Event();
+        event.id = 12L;
+        when(events.findByIdAndOrganizationId(3L, 7L)).thenReturn(Optional.of(event));
+        when(registrations.countByEventId(12L)).thenReturn(1L);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.deleteEvent(7L, 3L));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(fields, never()).deleteAllByEventId(any());
+        verify(tickets, never()).deleteAllByEventId(any());
+        verify(events, never()).delete(any(Event.class));
+    }
+
     private void assertInvalidAnswer(String type, String value) {
         Event event = new Event();
         event.id = 12L;
