@@ -206,7 +206,6 @@ input:focus, textarea:focus, select:focus { border-color: #8f8be3; box-shadow: 0
 .field-top { margin-bottom: 9px; }
 .field-options { align-items: center; display: flex; gap: 15px; }
 .field-options select { flex: 1; }
-.field-options .checkbox-line { flex: 0 0 auto; }
 .field-edit > textarea { margin-top: 8px; min-height: 49px; }
 .ticket-list { display: grid; gap: 10px; margin-bottom: 13px; }
 .ticket-edit { align-items: end; background: #faf9f7; border: 1px solid #eeece7; border-radius: 8px; display: grid; gap: 9px; grid-template-columns: 1fr 95px 28px; padding: 10px; }
